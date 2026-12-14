@@ -1,0 +1,6 @@
+# Opsional: modul inti simulation, GUI, uncertainty, dan SVG plotting sudah berjalan dengan Python standar.
+# Pasang pustaka berikut untuk dukungan pembacaan port serial Arduino langsung & verifikasi SciPy/Matplotlib:
+pyserial>=3.5
+numpy>=1.26.0
+scipy>=1.11.0
+matplotlib>=3.8.0

@@ -1,0 +1,553 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\title{\textbf{Analisis Pengaruh Variasi Diameter Poros dan Distribusi Massa terhadap Momen Inersia, Percepatan Angular, dan Waktu Gerak Yoyo Menggunakan Simulasi Python dan Validasi Eksperimental}}
+
+\author{
+    Reyhan Maulana Kusuma\textsuperscript{1} \quad dan \quad Bintang Annisa Wijaya Sitompul\textsuperscript{2} \\[4pt]
+    \small NRP: 2042261033\textsuperscript{1}, 2042261050\textsuperscript{2} \\
+    \small Department of Instrumentation Engineering Technology, Faculty of Vocational Studies \\
+    \small Institut Teknologi Sepuluh Nopember (ITS), Surabaya, Indonesia \\
+    \small Email: \texttt{2042261033@student.its.ac.id}\textsuperscript{1}, \texttt{2042261050@student.its.ac.id}\textsuperscript{2}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Yoyo merupakan benda tegar yang bergerak translasi dan rotasi secara bersamaan ketika turun sepanjang tali, sehingga dapat digunakan sebagai sistem uji sederhana untuk mempelajari hubungan antara momen inersia, torsi, dan percepatan. Waktu gerak yoyo dipengaruhi oleh momen inersia dan jari-jari efektif tempat tali melilit, yang ditentukan oleh diameter poros dan tebal tali. Penelitian ini mengusulkan analisis pengaruh variasi diameter poros ($d_a \in \{6, 8, 10, 12\}\,\text{mm}$) dan distribusi massa ($M_1, M_2, M_3$) pada massa total konstan ($m = 0{,}120\,\text{kg}$) terhadap momen inersia, percepatan angular, dan waktu gerak yoyo. Pemodelan matematis disusun menggunakan hukum Newton untuk gerak translasi dan rotasi, dengan momen inersia komposit dari poros, dua cakram sisi, dan massa tambahan, serta pendekatan jari-jari efektif yang berubah akibat lilitan tali, gesekan poros, dan hambatan udara dalam tiga tingkat konfigurasi model (A, B, dan C). Simulasi dilakukan menggunakan Python (\texttt{simulation.py} / \texttt{physics\_model.py}) dengan antarmuka Tkinter (\texttt{gui.py}), diverifikasi silang menggunakan MATLAB (\texttt{verifikasi.m} dengan \texttt{ode45}), dan divisualisasikan dengan Gnuplot (\texttt{plot\_yoyo.gp}) serta keluaran grafik vektor SVG/HTML. Validasi eksperimental dirancang melalui perekaman video gerak yoyo ($60\,\text{fps}$) yang diolah bersama analisis ketidakpastian GUM melalui \texttt{olah\_data.py} dan \texttt{uncertainty.py}. Kinerja model dievaluasi berdasarkan galat relatif momen inersia ($\varepsilon_I$), galat waktu gerak ($\varepsilon_t$), RMSE posisi, dan sensitivitas parameter ($S_x$). Hasil uji alur kerja simulasi menunjukkan galat kekekalan energi maksimum Konfigurasi C sebesar $8{,}437 \times 10^{-15}$, penurunan rata-rata $|\varepsilon_t|$ dari $15{,}65\%$ (Model A) menjadi $0{,}65\%$ (Model C) terhadap dataset uji terkalibrasi, serta dominansi sensitivitas sebaran radial massa ($S_R = 0{,}959$) dibandingkan diameter poros ($S_{d_a} = -0{,}650$).
+
+\medskip
+\noindent\textbf{Kata Kunci:} Yoyo; momen inersia; diameter poros; distribusi massa; percepatan angular; waktu gerak; simulasi Python; validasi eksperimental.
+\end{abstract}
+
+% ==============================================================================
+\section{Pendahuluan}
+% ==============================================================================
+
+\subsection{Latar Belakang}
+Yoyo merupakan benda tegar berbentuk dua cakram yang dihubungkan oleh sebuah poros, dengan tali yang dililitkan pada poros tersebut. Ketika dilepaskan, yoyo bergerak turun sambil berputar sehingga energi potensial gravitasinya berubah menjadi energi kinetik translasi dan energi kinetik rotasi \cite{jin2002,kleppner2014}. Pembagian energi tersebut tidak tetap, melainkan ditentukan oleh perbandingan antara momen inersia yoyo dan hasil kali massa dengan kuadrat jari-jari tempat tali melilit. Karena geraknya sederhana, mudah diamati, dan dapat dimodelkan dengan persamaan dasar mekanika, yoyo sering digunakan sebagai sistem uji untuk mempelajari dinamika benda tegar, khususnya hubungan antara torsi, momen inersia, dan percepatan sudut \cite{salinas2020,eadkhong2012}.
+
+Dua parameter geometris yang paling menentukan perilaku yoyo adalah diameter poros dan distribusi massa. Diameter poros menentukan jari-jari tempat tali menyinggung yoyo, sehingga memengaruhi lengan torsi akibat tegangan tali sekaligus hubungan kinematis antara kecepatan translasi dan kecepatan sudut. Poros yang kecil membuat yoyo berputar lebih cepat untuk kecepatan turun yang sama, sehingga bagian energi yang tersimpan sebagai energi rotasi menjadi lebih besar dan percepatan turun menjadi lebih kecil. Distribusi massa memengaruhi momen inersia karena massa yang berada lebih jauh dari sumbu putar memberikan kontribusi yang lebih besar. Dua yoyo dengan massa total yang sama dapat memiliki waktu gerak yang berbeda apabila massanya terdistribusi secara berbeda.
+
+Penentuan momen inersia dan dinamika benda tegar yang berputar sambil bertranslasi telah dibahas pada buku teks mekanika klasik maupun kajian eksperimental berbasis pelacakan gerak \cite{kleppner2014,salinas2020,eadkhong2012}. Pendekatan konvensional umumnya menggunakan beberapa penyederhanaan, yaitu jari-jari efektif tali dianggap konstan, tebal tali diabaikan, serta gesekan pada poros dan hambatan udara tidak diperhitungkan. Penyederhanaan ini memudahkan perhitungan, tetapi dapat menimbulkan selisih antara waktu gerak hasil perhitungan dan hasil pengukuran, terutama pada yoyo dengan poros kecil dan lilitan tali yang relatif tebal, karena penguraian lilitan tali mengubah jari-jari efektif selama yoyo bergerak.
+
+Selain itu, pengaruh diameter poros dan distribusi massa biasanya ditinjau secara terpisah. Padahal keduanya bekerja bersamaan: perubahan diameter poros mengubah jari-jari efektif dan juga massa serta momen inersia poros itu sendiri, sedangkan perubahan distribusi massa mengubah momen inersia tanpa mengubah jari-jari efektif. Untuk memisahkan pengaruh keduanya diperlukan rancangan variasi yang terkontrol, dengan massa total yang dijaga tetap dan seluruh kombinasi diuji pada kondisi yang sama.
+
+Pendekatan simulasi numerik memungkinkan pengaruh tersebut dianalisis tanpa harus membuat banyak prototipe \cite{harris2020,virtanen2020}. Python dapat digunakan untuk menyelesaikan persamaan gerak yoyo secara numerik, termasuk efek jari-jari efektif yang berubah, gesekan, dan hambatan udara yang sulit diselesaikan secara analitik. Meskipun demikian, hasil simulasi tetap memerlukan verifikasi dan validasi agar asumsi serta parameter model dapat diuji. Untuk itu, data waktu gerak dan posisi yoyo dari rekaman video diolah menggunakan Python (\texttt{olah\_data.py}), hasil simulasi Python diverifikasi silang menggunakan MATLAB (\texttt{verifikasi.m} dengan \texttt{ode45}) \cite{matlab2024}, dan hasilnya divisualisasikan dengan Gnuplot (\texttt{plot\_yoyo.gp}) \cite{gnuplot2024}.
+
+Berdasarkan hal tersebut, kesenjangan penelitian (\emph{research gap}) yang menjadi dasar penelitian ini terletak pada kebutuhan untuk menganalisis pengaruh diameter poros dan distribusi massa secara bersamaan, dengan model yang memperhitungkan jari-jari efektif variabel serta kehilangan energi, dan membandingkannya langsung dengan data eksperimen dalam satu alur kerja terintegrasi. Fokusnya bukan sekadar menghitung momen inersia yoyo, melainkan menguji seberapa besar masing-masing parameter memengaruhi percepatan angular dan waktu gerak, serta seberapa baik model merepresentasikan kondisi nyata.
+
+Penelitian ini menggunakan rancangan faktorial dengan empat level diameter poros ($6, 8, 10, 12\,\text{mm}$) dan tiga konfigurasi distribusi massa ($M_1, M_2, M_3$) pada massa total yang sama ($0{,}120\,\text{kg}$). Model dinamis disusun dalam tiga tingkat kerumitan, yaitu model ideal (Konfigurasi A), model dengan jari-jari efektif variabel (Konfigurasi B), dan model dengan tambahan gesekan serta hambatan udara (Konfigurasi C). Kinerja sistem dievaluasi berdasarkan momen inersia, percepatan linear dan angular, waktu gerak, fraksi energi rotasi, galat relatif, RMSE, dan sensitivitas parameter.
+
+\subsection{Identifikasi Masalah}
+Berdasarkan latar belakang yang telah diuraikan, permasalahan yang menjadi dasar penelitian ini meliputi:
+\begin{enumerate}
+    \item Perubahan diameter poros mengubah jari-jari efektif tempat tali melilit sehingga memengaruhi torsi, percepatan angular, dan waktu gerak yoyo.
+    \item Perubahan distribusi massa mengubah momen inersia yoyo walaupun massa totalnya sama, sehingga memengaruhi pembagian energi translasi dan rotasi.
+    \item Model sederhana yang menganggap jari-jari efektif konstan dan mengabaikan gesekan belum tentu sesuai dengan hasil pengukuran, terutama pada poros kecil dan tali tebal.
+    \item Pengaruh diameter poros dan distribusi massa sulit dipisahkan apabila keduanya diubah tanpa rancangan percobaan yang terkontrol.
+    \item Diperlukan integrasi antara pemodelan, simulasi numerik Python, validasi silang MATLAB, dan pengukuran eksperimental agar tingkat kesesuaian model dapat dinilai secara kuantitatif.
+\end{enumerate}
+
+\subsection{Rumusan Masalah}
+Berdasarkan identifikasi masalah tersebut, rumusan masalah dalam penelitian ini adalah:
+\begin{enumerate}
+    \item Bagaimana pengaruh variasi diameter poros terhadap momen inersia, percepatan angular, dan waktu gerak yoyo?
+    \item Bagaimana pengaruh variasi distribusi massa pada massa total yang sama terhadap momen inersia, percepatan angular, dan waktu gerak yoyo?
+    \item Bagaimana pengaruh jari-jari efektif yang berubah akibat lilitan tali, gesekan poros, dan hambatan udara terhadap hasil simulasi?
+    \item Seberapa besar kesesuaian antara hasil simulasi Python, verifikasi MATLAB, dan data eksperimental yang dinyatakan dengan galat relatif dan RMSE?
+    \item Parameter manakah, antara diameter poros dan distribusi massa, yang memberikan pengaruh paling besar terhadap waktu gerak yoyo?
+\end{enumerate}
+
+% ==============================================================================
+\section{Dasar Penelitian}
+% ==============================================================================
+
+\subsection{Gerak Yoyo sebagai Benda Tegar Translasi--Rotasi}
+Yoyo terdiri atas dua cakram sisi yang dihubungkan oleh poros, dan tali dililitkan pada poros tersebut. Salah satu ujung tali ditahan sehingga ketika yoyo dilepaskan, yoyo turun sambil berputar. Ditinjau dari mekanika benda tegar, gerak yoyo merupakan gabungan gerak translasi pusat massa dan gerak rotasi terhadap sumbu poros. Hubungan keduanya dibentuk oleh tali yang tidak slip terhadap poros. Skema yoyo dan gaya yang bekerja ditunjukkan pada Gambar~\ref{fig:skema_yoyo}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[scale=1.0, >=Stealth]
+    % (a) Tampak depan
+    \begin{scope}[shift={(-3.5,0)}]
+        \draw[thick, fill=blue!8] (0,0) circle (1.55cm);
+        \draw[dashed, thick, gray!70!black] (0,0) circle (1.15cm);
+        \draw[thick, fill=gray!45] (0,0) circle (0.35cm);
+        \draw[dotted, thick, red!75!black] (0,0) circle (0.48cm);
+        \draw[very thick, brown!70!black] (0.48,0) -- (0.48,2.1) node[above] {tali};
+        \draw[->, thick] (0.72,1.1) -- (0.72,2.0) node[right] {$T$};
+        \draw[->, very thick] (0,0) -- (0,-2.1) node[below] {$mg$};
+        \draw[-] (0,0) -- (-1.10,1.09) node[midway, above left] {$R$};
+        \draw[-] (0,0) -- (0.81,0.81) node[above right] {$R_r$};
+        \draw[-] (0,0) -- (-0.30,-0.18) node[below left] {$r_a$};
+        \draw[red!75!black, ->] (-0.95,-0.8) -- (-0.35,-0.34);
+        \node[red!75!black] at (-1.30,-0.95) {$r_{\text{eff}}$};
+        \draw[->, thick, blue!70!black] (-1.85,0.4) arc (168:232:1.9cm) node[below left] {$\omega, \alpha$};
+        \node[font=\small] at (0,-2.75) {(a) Tampak depan dan gaya yang bekerja};
+    \end{scope}
+
+    % (b) Penampang samping
+    \begin{scope}[shift={(3.2,0)}]
+        \draw[thick, fill=blue!8] (-1.0,-1.55) rectangle (-0.65,1.55);
+        \draw[thick, fill=blue!8] (0.65,-1.55) rectangle (1.0,1.55);
+        \draw[thick, fill=gray!35] (-1.0,1.05) rectangle (-0.65,1.35);
+        \draw[thick, fill=gray!35] (-1.0,-1.35) rectangle (-0.65,-1.05);
+        \draw[thick, fill=gray!35] (0.65,1.05) rectangle (1.0,1.35);
+        \draw[thick, fill=gray!35] (0.65,-1.35) rectangle (1.0,-1.05);
+        \draw[thick, fill=gray!50] (-0.65,-0.35) rectangle (0.65,0.35);
+        \draw[thick, fill=brown!40] (-0.65,0.35) rectangle (0.65,0.52);
+        \draw[thick, fill=brown!40] (-0.65,-0.52) rectangle (0.65,-0.35);
+        \draw[very thick, brown!70!black] (0,0.52) -- (0,2.0);
+        \draw[<->, thick] (-0.65,-1.95) -- (0.65,-1.95) node[midway, below] {$L_a$};
+        \node[font=\scriptsize, right] at (1.15,1.2) {massa tambahan ($m_r$)};
+        \node[font=\scriptsize, right] at (1.15,0.4) {cakram sisi ($m_f$)};
+        \node[font=\scriptsize, left] at (-1.15,0.0) {poros ($m_a, d_a = 2r_a$)};
+        \node[font=\scriptsize, left] at (-1.15,0.5) {lilitan tali};
+        \node[font=\small] at (0,-2.75) {(b) Penampang samping};
+    \end{scope}
+\end{tikzpicture}
+\caption{Skema yoyo: (a) tampak depan beserta gaya yang bekerja dan (b) penampang samping komponen penyusun.}
+\label{fig:skema_yoyo}
+\end{figure}
+
+Pada gerak translasi vertikal dengan arah ke bawah dianggap positif, hukum kedua Newton menghasilkan:
+\begin{equation}
+    m a = m g - T
+    \label{eq:newton_trans}
+\end{equation}
+dengan $m$ massa total yoyo ($\text{kg}$), $a$ percepatan pusat massa ($\text{m/s}^2$), $g$ percepatan gravitasi ($\text{m/s}^2$), dan $T$ tegangan tali ($\text{N}$). Gaya berat bekerja pada pusat massa sehingga tidak menimbulkan torsi terhadap sumbu poros. Torsi hanya dihasilkan oleh tegangan tali yang bekerja pada jarak $r_{\text{eff}}$ dari sumbu putar:
+\begin{equation}
+    I \alpha = T r_{\text{eff}}
+    \label{eq:newton_rot}
+\end{equation}
+dengan $I$ momen inersia yoyo terhadap sumbu poros ($\text{kg}\cdot\text{m}^2$), $\alpha$ percepatan angular ($\text{rad/s}^2$), dan $r_{\text{eff}}$ jari-jari efektif tempat tali melilit ($\text{m}$). Apabila tali tidak slip pada poros, percepatan translasi dan percepatan angular dihubungkan oleh:
+\begin{equation}
+    a = \alpha r_{\text{eff}}
+    \label{eq:noslip}
+\end{equation}
+
+\subsection{Momen Inersia dan Distribusi Massa}
+Momen inersia menyatakan kelembaman benda terhadap perubahan gerak rotasi. Untuk benda kontinu, momen inersia terhadap suatu sumbu didefinisikan sebagai:
+\begin{equation}
+    I = \int r^2\,dm
+    \label{eq:I_cont}
+\end{equation}
+Untuk benda yang tersusun dari beberapa komponen yang berputar terhadap sumbu yang sama, momen inersia total merupakan jumlah momen inersia setiap komponen:
+\begin{equation}
+    I = \sum I_k
+    \label{eq:I_sum}
+\end{equation}
+Rumus momen inersia untuk komponen yang digunakan pada penelitian ini diringkas pada Tabel~\ref{tab:komponen_I}.
+
+\begin{table}[H]
+\centering
+\caption{Momen inersia komponen yoyo terhadap sumbu poros.}
+\label{tab:komponen_I}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Komponen} & \textbf{Pendekatan Bentuk} & \textbf{Momen Inersia} \\
+\midrule
+Poros & Silinder pejal, jari-jari $r_a$, massa $m_a$ & $I_a = \frac{1}{2} m_a r_a^2$ \\
+Cakram sisi (dua buah) & Cakram berlubang, $r_{\text{dalam}} = r_a$, $r_{\text{luar}} = R$, massa $m_f$ & $I_f = \frac{1}{2} m_f \left(r_a^2 + R^2\right)$ \\
+Massa tambahan & Cincin tipis, jari-jari rata-rata $R_r$, massa $m_r$ & $I_r = m_r R_r^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dengan memindahkan massa dari dekat poros ke arah tepi cakram, momen inersia meningkat walaupun massa total tidak berubah. Oleh karena itu, distribusi massa dapat dipakai untuk mengatur momen inersia secara terkontrol.
+
+\subsection{Diameter Poros dan Jari-jari Efektif}
+Tali menyinggung poros pada pusat penampang tali sehingga lengan torsi yang sebenarnya lebih besar daripada jari-jari poros. Untuk satu lapis lilitan, jari-jari efektif dapat didekati dengan:
+\begin{equation}
+    r_{\text{eff}} = r_a + \frac{d_s}{2}
+    \label{eq:reff0}
+\end{equation}
+dengan $r_a = d_a / 2$ jari-jari poros ($\text{m}$) dan $d_s$ diameter tali ($\text{m}$). Apabila tali dililitkan lebih dari satu lapis, jari-jari efektif lebih besar pada awal gerak dan mengecil seiring tali terurai (dibahas pada Subbab~3.4).
+
+\subsection{Percepatan, Tegangan Tali, dan Waktu Gerak}
+Dengan menggabungkan Persamaan~\eqref{eq:newton_trans}--\eqref{eq:noslip}, percepatan translasi yoyo untuk kondisi ideal dinyatakan sebagai:
+\begin{equation}
+    a = \frac{g}{1 + \dfrac{I}{m r_{\text{eff}}^2}}
+    \label{eq:a_ideal}
+\end{equation}
+Percepatan angular diperoleh dari hubungan kinematis:
+\begin{equation}
+    \alpha = \frac{a}{r_{\text{eff}}}
+    \label{eq:alpha_ideal}
+\end{equation}
+Jika yoyo dilepaskan dari keadaan diam dan menempuh jarak $h$ dengan percepatan konstan, waktu geraknya adalah:
+\begin{equation}
+    t = \sqrt{\frac{2h}{a}} = \sqrt{\frac{2h}{g}\left(1 + \frac{I}{m r_{\text{eff}}^2}\right)}
+    \label{eq:t_ideal}
+\end{equation}
+Tegangan tali selama yoyo bergerak turun dan fraksi energi kinetik yang tersimpan sebagai energi rotasi dinyatakan oleh:
+\begin{equation}
+    T = m g \left(\frac{I}{I + m r_{\text{eff}}^2}\right)
+    \label{eq:T_ideal}
+\end{equation}
+\begin{equation}
+    \frac{E_{\text{rot}}}{E_{\text{kin}}} = \frac{I}{I + m r_{\text{eff}}^2}
+    \label{eq:erot_ekin}
+\end{equation}
+Persamaan~\eqref{eq:a_ideal} menunjukkan bahwa percepatan yoyo selalu lebih kecil daripada $g$ dan semakin kecil apabila rasio $I/(m r_{\text{eff}}^2)$ semakin besar. Dengan demikian, poros yang lebih kecil dan massa yang terkonsentrasi di tepi sama-sama memperbesar waktu gerak.
+
+\subsection{Penentuan Momen Inersia dari Data Eksperimen}
+Persamaan~\eqref{eq:t_ideal} dapat dibalik untuk memperoleh momen inersia dari waktu gerak terukur $t$ pada jarak $h$:
+\begin{equation}
+    I_{\text{exp}} = m r_{\text{eff}}^2 \left(\frac{g t^2}{2h} - 1\right)
+    \label{eq:I_exp}
+\end{equation}
+Karena $t$ muncul dalam bentuk kuadrat, galat pengukuran waktu berdampak cukup besar terhadap $I_{\text{exp}}$, sehingga diperlukan resolusi pengukuran yang memadai dan pengulangan yang cukup.
+
+\subsection{Pengaruh Gesekan dan Tebal Tali}
+Pada yoyo nyata terdapat gesekan pada poros, hambatan udara pada cakram, serta disipasi energi pada tali. Efek tersebut memperlambat yoyo sehingga waktu gerak terukur lebih lama daripada model ideal. Selain itu, lilitan tali yang menumpuk membuat jari-jari efektif awal lebih besar daripada $r_a + d_s/2$, lalu mengecil seiring tali terurai, terutama pada poros berdiameter kecil.
+
+\subsection{Simulasi Numerik Menggunakan Python, Validasi MATLAB, dan Visualisasi Gnuplot}
+Persamaan gerak yoyo yang memperhitungkan jari-jari efektif variabel, gesekan, dan hambatan udara berbentuk persamaan diferensial biasa nonlinier. Pada implementasi folder proyek, sistem ini diselesaikan secara numerik pada modul Python (\texttt{simulation.py} / \texttt{physics\_model.py}) menggunakan integrator Runge--Kutta orde 4 (RK4) langkah halus ($\Delta t = 0{,}5\,\text{ms}$) dengan interpolasi kejadian saat $y = h$ (mendukung NumPy/SciPy \cite{harris2020,virtanen2020}). Antarmuka pengguna interaktif dikembangkan menggunakan Tkinter (\texttt{gui.py}). Validasi silang dilakukan sebelum visualisasi menggunakan MATLAB (\texttt{verifikasi.m}) melalui fungsi \texttt{ode45} \cite{matlab2024} pada persamaan yang sama, sedangkan grafik hasil dibuat menggunakan Gnuplot (\texttt{plot\_yoyo.gp}) \cite{gnuplot2024} serta generator grafik vektor SVG/HTML (\texttt{generate\_plots.py}).
+
+\subsection{Pengukuran Eksperimen Menggunakan Rekaman Video}
+Gerak yoyo direkam menggunakan kamera dengan laju frame tetap $f_v$ (misalnya $60\,\text{fps}$), dengan penggaris atau tanda ukur pada latar sebagai acuan skala \cite{eadkhong2012}. Waktu antarframe adalah $1/f_v \approx 16{,}7\,\text{ms}$ pada $60\,\text{fps}$. Nomor frame saat yoyo dilepas ($n_{\text{start}}$) dan saat mencapai jarak $h$ ($n_{\text{stop}}$) dibaca untuk memperoleh waktu gerak, sedangkan posisi vertikal pada tiap frame dicatat untuk kurva $y(t)$ dalam berkas CSV dan diolah oleh \texttt{olah\_data.py}.
+
+\subsection{Analisis Ketidakpastian Pengukuran}
+Ketidakpastian tipe A diperoleh dari sebaran pengulangan ($u_A = s/\sqrt{n}$), sedangkan tipe B berasal dari resolusi alat ukur. Keduanya digabungkan dan dirambatkan ke besaran turunan seperti $I_{\text{exp}}$ sesuai pedoman GUM \cite{gum2008} dalam modul \texttt{uncertainty.py}.
+
+\subsection{Parameter untuk Evaluasi Kinerja}
+Evaluasi dilakukan menggunakan momen inersia ($I_{\text{teori}}, I_{\text{exp}}$), percepatan linear ($a$) dan angular ($\alpha$), waktu gerak ($t$), fraksi energi rotasi ($E_{\text{rot}}/E_{\text{kin}}$), galat kekekalan energi ($\varepsilon_E$), galat relatif ($\varepsilon_t, \varepsilon_I$), RMSE posisi, dan sensitivitas ($S_x$) pada tiga konfigurasi model (A, B, dan C).
+
+\subsection{Previous Research dan Research Gap}
+Dasar teori gerak translasi--rotasi benda tegar dibahas dalam mekanika klasik dan studi yoyo \cite{jin2002,kleppner2014}, pengukuran sensor rotasi yoyo \cite{salinas2020}, dan pelacakan video dinamika rotasi \cite{eadkhong2012}, sedangkan kerangka komputasi dan ketidakpastian merujuk pada \cite{gum2008,harris2020,virtanen2020,matlab2024,gnuplot2024}. Kesenjangan penelitian terletak pada penggabungan analisis faktorial diameter poros dan distribusi massa pada massa total konstan dengan model dinamis bertingkat (ideal, $r_{\text{eff}}(y)$ variabel Euler--Lagrange, serta disipasi energi) dalam satu alur kerja terintegrasi Python--MATLAB--Gnuplot.
+
+% ==============================================================================
+\section{Pemodelan Matematika}
+% ==============================================================================
+
+\subsection{Konfigurasi dan Asumsi Pemodelan}
+Sistem yang dimodelkan terdiri atas poros silinder pejal ($d_a, L_a$), dua cakram sisi berlubang ($R$), cincin massa tambahan ($R_r, m_r$), tali ($d_s, L_s$), gesekan viskos poros, dan hambatan udara. Asumsi pemodelan awal:
+\begin{itemize}
+    \item Yoyo bergerak lurus vertikal ke bawah tanpa ayunan dengan sumbu poros tetap horizontal.
+    \item Tali tidak slip terhadap poros, tidak mulur, dan massanya diabaikan.
+    \item Tinggi jatuh $h$ tidak melebihi panjang tali terlilit $L_s$.
+    \item Massa total $m$ dijaga tetap ($0{,}120\,\text{kg}$) untuk seluruh variasi dengan menyesuaikan massa cakram $m_f$.
+    \item Setiap komponen bermassa jenis seragam, serta efek pembelokan tali di titik tumpu, deformasi cakram, dan perubahan suhu diabaikan pada tahap awal.
+\end{itemize}
+
+\subsection{Pemodelan Momen Inersia Komposit}
+\subsubsection{Poros}
+Massa dan momen inersia poros sebagai silinder pejal dengan $r_a = d_a/2$ dan massa jenis $\rho_a$:
+\begin{align}
+    m_a &= \rho_a \pi r_a^2 L_a \label{eq:ma} \\
+    I_a &= \frac{1}{2} m_a r_a^2 \label{eq:Ia}
+\end{align}
+
+\subsubsection{Cakram Sisi}
+Agar massa total $m$ tetap, massa setiap cakram sisi disesuaikan terhadap $m_a$ dan $m_r$, lalu dimodelkan sebagai cakram berlubang ($r_{\text{dalam}} = r_a$, $r_{\text{luar}} = R$):
+\begin{align}
+    m_f &= \frac{m - m_a - m_r}{2} \label{eq:mf} \\
+    I_f &= \frac{1}{2} m_f \left(r_a^2 + R^2\right) \label{eq:If}
+\end{align}
+
+\subsubsection{Massa Tambahan dan Total}
+Massa tambahan dimodelkan sebagai cincin tipis berjari-jari $R_r$, sehingga momen inersia total dan koefisien distribusi massa $\kappa$ menjadi:
+\begin{align}
+    I_r &= m_r R_r^2 \label{eq:Ir} \\
+    I &= I_a + 2I_f + I_r \label{eq:Itot} \\
+    \kappa &= \frac{I}{m R^2} \label{eq:kappa}
+\end{align}
+
+\subsection{Persamaan Gerak Translasi--Rotasi}
+Misalkan $y$ adalah jarak turun yoyo dan $v = \dot{y}$ kecepatan translasinya. Hambatan udara pada cakram didekati dengan:
+\begin{equation}
+    F_d = \frac{1}{2} \rho_u C_d A_f v |v|
+    \label{eq:Fd}
+\end{equation}
+dengan $\rho_u$ massa jenis udara ($\text{kg/m}^3$), $C_d$ koefisien hambat, dan $A_f$ luas frontal yoyo ($\text{m}^2$). Gesekan poros dimodelkan sebagai torsi viskos $\tau_f = b\omega$ dengan $b$ koefisien gesekan viskos ($\text{N}\cdot\text{m}\cdot\text{s/rad}$) dan $\omega = v/r_{\text{eff}}(y)$. Dengan menerapkan formulasi Euler--Lagrange ketika $r_{\text{eff}}(y)$ berubah terhadap posisi, persamaan gerak translasi--rotasi menjadi:
+\begin{equation}
+    \left(m + \frac{I}{r_{\text{eff}}(y)^2}\right) \dot{v} = m g - F_d - \frac{b\, v}{r_{\text{eff}}(y)^2} + \frac{I v^2}{r_{\text{eff}}(y)^3}\frac{dr_{\text{eff}}}{dy}
+    \label{eq:ode_full}
+\end{equation}
+dilengkapi hubungan kinematis dan tegangan tali:
+\begin{align}
+    \dot{y} &= v \label{eq:kin_y} \\
+    \omega &= \frac{v}{r_{\text{eff}}(y)}, \qquad \alpha = \frac{\dot{v}}{r_{\text{eff}}(y)} \label{eq:kin_rot} \\
+    T &= m(g - \dot{v}) - F_d \label{eq:tension_full}
+\end{align}
+Integrasi dimulai dari $y(0) = 0, v(0) = 0$ dan dihentikan pada saat $y = h$. Pada Konfigurasi A ($b=0, F_d=0, r_{\text{eff}}$ konstan), Persamaan~\eqref{eq:ode_full} kembali menjadi Persamaan~\eqref{eq:a_ideal} dan \eqref{eq:t_ideal}.
+
+\subsection{Jari-jari Efektif Variabel akibat Lilitan Tali}
+Jika sisa panjang tali yang masih melilit adalah $L_s - y$ dengan lebar poros $L_a$ dan faktor kepadatan lilitan $\varphi$, kesetimbangan volume lilitan menghasilkan jari-jari luar lapisan $r_w(y)$, jari-jari efektif $r_{\text{eff}}(y)$, dan turunannya terhadap $y$:
+\begin{align}
+    r_w(y) &= \sqrt{r_a^2 + \frac{d_s^2 (L_s - y)}{4 \varphi L_a}} \label{eq:rw} \\
+    r_{\text{eff}}(y) &= r_w(y) + \frac{d_s}{2}, \qquad \frac{dr_{\text{eff}}}{dy} = -\frac{d_s^2}{8 \varphi L_a r_w(y)} \quad (y < L_s) \label{eq:reff_y}
+\end{align}
+Ketika seluruh tali terurai ($y = L_s$), $r_w = r_a$ sehingga $r_{\text{eff}}$ kembali ke nilai Persamaan~\eqref{eq:reff0}.
+
+\subsection{Kekekalan Energi sebagai Uji Integrasi Numerik}
+Kebenaran integrasi numerik diuji secara internal dengan neraca energi:
+\begin{align}
+    m g y &= \frac{1}{2} m v^2 + \frac{1}{2} I \omega^2 + W_{\text{loss}}, \qquad W_{\text{loss}} = \int_0^t \left(F_d v + b\omega^2\right)\,d\tau \label{eq:energy_bal} \\
+    \varepsilon_E &= \frac{\left|m g y - E_{\text{kin}} - W_{\text{loss}}\right|}{m g y} \label{eq:eps_E}
+\end{align}
+
+\subsection{Pemodelan Data Eksperimen}
+Waktu gerak eksperimen dari video berkecepatan $f_v$ dihitung melalui:
+\begin{equation}
+    t_{\text{exp}} = \frac{n_{\text{stop}} - n_{\text{start}}}{f_v}
+    \label{eq:t_video}
+\end{equation}
+Posisi vertikal $y_j$ pada setiap frame dikonversi ke meter untuk menghitung RMSE terhadap kurva simulasi, sedangkan ketidakpastian baku gabungan momen inersia eksperimen dihitung dengan perambatan numerik pada \texttt{uncertainty.py}:
+\begin{equation}
+    u^2(I_{\text{exp}}) = \sum_{i} \left(\frac{\partial I_{\text{exp}}}{\partial x_i}\right)^2 u^2(x_i)
+    \label{eq:gum}
+\end{equation}
+dengan $x_i \in \{m, r_{\text{eff}}, h, t\}$.
+
+\subsection{Parameter yang Dibutuhkan dalam Simulasi}
+Seluruh parameter simulasi yang diselaraskan antara skrip Python dan MATLAB dirangkum pada Tabel~\ref{tab:param}.
+
+\begin{table}[H]
+\centering
+\caption{Parameter yang dibutuhkan dan nilai acuan dalam simulasi (\texttt{physics\_model.py} \& \texttt{verifikasi.m}).}
+\label{tab:param}
+\small
+\begin{tabular}{@{}llcl@{}}
+\toprule
+\textbf{Subsistem} & \textbf{Parameter} & \textbf{Simbol} & \textbf{Nilai Acuan / Satuan} \\
+\midrule
+Yoyo & Massa total & $m$ & $0{,}120\,\text{kg}$ \\
+ & Jari-jari luar cakram & $R$ & $0{,}045\,\text{m}$ \\
+ & Massa tambahan cincin ($M_1, M_3$) & $m_r$ & $0{,}040\,\text{kg}$ ($0$ untuk $M_2$) \\
+ & Jari-jari rata-rata cincin & $R_r$ & $0{,}4R$ ($M_1$); $0{,}9R$ ($M_3$) \\
+Poros & Diameter poros & $d_a$ & $6; 8; 10; 12\,\text{mm}$ \\
+ & Panjang poros & $L_a$ & $0{,}015\,\text{m}$ \\
+ & Massa jenis bahan (aluminium) & $\rho_a$ & $2700\,\text{kg/m}^3$ \\
+Tali & Diameter \& panjang tali & $d_s, L_s$ & $0{,}0007\,\text{m}$; $1{,}05\,\text{m}$ \\
+ & Faktor kepadatan lilitan & $\varphi$ & $0{,}78$ \\
+Lingkungan & Percepatan gravitasi & $g$ & $9{,}80665\,\text{m/s}^2$ \\
+ & Massa jenis udara & $\rho_u$ & $1{,}225\,\text{kg/m}^3$ \\
+Hambatan & Koefisien hambat \& luas frontal & $C_d, A_f$ & $1{,}15$; $0{,}0015\,\text{m}^2$ \\
+Gesekan & Koefisien gesekan viskos poros & $b$ & $1{,}8 \times 10^{-6}\,\text{N}\cdot\text{m}\cdot\text{s/rad}$ \\
+Eksperimen & Tinggi jatuh \& laju frame video & $h, f_v$ & $1{,}00\,\text{m}$; $60\,\text{fps}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Rancangan Variasi Parameter}
+Penelitian menggunakan rancangan faktorial $4 \times 3$ pada massa total konstan (Tabel~\ref{tab:faktorial}).
+
+\begin{table}[H]
+\centering
+\caption{Rancangan variasi parameter penelitian.}
+\label{tab:faktorial}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Faktor} & \textbf{Level} & \textbf{Keterangan} \\
+\midrule
+Diameter poros $d_a$ & $6;\ 8;\ 10;\ 12\,\text{mm}$ & Empat level; $m$ total dijaga konstan ($0{,}120\,\text{kg}$) \\
+Distribusi massa $M_1$ & $R_r = 0{,}4\,R$ & Massa tambahan terkonsentrasi dekat poros \\
+Distribusi massa $M_2$ & $m_r = 0$ & Massa merata pada kedua cakram sisi \\
+Distribusi massa $M_3$ & $R_r = 0{,}9\,R$ & Massa tambahan terkonsentrasi di tepi \\
+Tinggi jatuh $h$ & $1{,}0\,\text{m}$ (utama); $0{,}5$ dan $0{,}75\,\text{m}$ & Uji konsistensi jarak tempuh \\
+Pengulangan & 10 kali per kombinasi & $12 \times 10 = 120$ pengamatan \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Skenario Pengujian Simulasi}
+Skenario pengujian dirangkum pada Tabel~\ref{tab:skenario}, dan setiap skenario dijalankan pada Konfigurasi A (ideal), B ($r_{\text{eff}}$ variabel), serta C (lengkap dengan $b$ dan $C_d$).
+
+\begin{table}[H]
+\centering
+\caption{Skenario pengujian simulasi.}
+\label{tab:skenario}
+\begin{tabular}{@{}clp{7.8cm}@{}}
+\toprule
+\textbf{Skenario} & \textbf{Kondisi} & \textbf{Tujuan} \\
+\midrule
+1 & Variasi $d_a$ pada distribusi $M_2$ & Mengamati pengaruh $r_{\text{eff}}$ dan $I_a$ terhadap $\alpha$ dan $t$ \\
+2 & Variasi distribusi ($M_1, M_2, M_3$) pada $d_a = 8\,\text{mm}$ & Mengamati pengaruh $I$ terhadap $\alpha$ dan $t$ \\
+3 & Seluruh kombinasi $4 \times 3$ & Memetakan pengaruh dan interaksi kedua faktor \\
+4 & Variasi diameter tali $d_s$ & Mengamati pengaruh lilitan tali terhadap $r_{\text{eff}}$ \\
+5 & Variasi tinggi jatuh $h$ & Menguji konsistensi model terhadap jarak tempuh \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Parameter Evaluasi Hasil}
+Indikator evaluasi meliputi galat relatif waktu gerak, galat relatif momen inersia, RMSE posisi, dan sensitivitas parameter:
+\begin{align}
+    \varepsilon_t &= \frac{|t_{\text{sim}} - t_{\text{exp}}|}{t_{\text{exp}}} \times 100\%, \qquad \varepsilon_I = \frac{|I_{\text{exp}} - I|}{I} \times 100\% \label{eq:eps_tI} \\
+    \text{RMSE} &= \sqrt{\frac{1}{N}\sum_{j=1}^{N}\left(y_{\text{sim},j} - y_{\text{exp},j}\right)^2} \label{eq:rmse} \\
+    S_x &= \frac{\partial t}{\partial x}\frac{x}{t} \approx \frac{\Delta t / t}{\Delta x / x} \label{eq:sens}
+\end{align}
+
+\subsection{Ringkasan Pemodelan}
+Yoyo dimodelkan sebagai benda tegar komposit yang diselesaikan melalui integrator numerik RK4 dalam Python dan diverifikasi dengan \texttt{ode45} MATLAB.
+
+% ==============================================================================
+\section{Simulasi dan Validasi Eksperimental}
+% ==============================================================================
+
+\subsection{Implementasi Perangkat Lunak}
+Implementasi perangkat lunak pada folder proyek dibagi ke dalam modul Python, MATLAB, dan Gnuplot dengan alur kerja pada Gambar~\ref{fig:workflow}:
+\begin{itemize}
+    \item \textbf{Modul Simulasi Python (\texttt{python/simulation.py} \& \texttt{python/physics\_model.py}):} Menghitung momen inersia komposit, menyelesaikan Persamaan~\eqref{eq:ode_full} untuk Konfigurasi A, B, dan C dengan RK4 ($\Delta t = 0{,}5\,\text{ms}$), uji kekekalan energi $\varepsilon_E$, serta sensitivitas $S_x$.
+    \item \textbf{Antarmuka Grafis Tkinter (\texttt{python/gui.py}):} Memungkinkan variasi parameter secara interaktif, pemilihan preset $M_1/M_2/M_3$, visualisasi kurva $y(t), v(t), \omega(t), r_{\text{eff}}(t)$, dan ekspor CSV.
+    \item \textbf{Pengolahan Data \& Ketidakpastian (\texttt{python/olah\_data.py}, \texttt{python/uncertainty.py}, \texttt{python/run\_all.py}):} Mengonversi data frame video (\texttt{--video-frames}) maupun CSV terstruktur menjadi waktu tempuh, menghitung $I_{\text{exp}}$ beserta ketidakpastian GUM, RMSE, dan menyimpan ringkasan ke \texttt{output/ringkasan\_hasil.csv}.
+    \item \textbf{Verifikasi Silang MATLAB (\texttt{matlab/verifikasi.m}):} Menyelesaikan persamaan gerak yang sama dengan \texttt{ode45} (\texttt{RelTol = 1e-9}, \texttt{AbsTol = 1e-11}) terhadap \texttt{output/ringkasan\_hasil.csv} dan menyimpan hasil validasi ke \texttt{output/verifikasi\_matlab.csv} sebelum visualisasi grafik.
+    \item \textbf{Visualisasi (\texttt{gnuplot/plot\_yoyo.gp} \& \texttt{python/generate\_plots.py}):} Skrip Gnuplot dan generator SVG/HTML untuk memplot $I$, $\alpha$, perbandingan waktu gerak A/B/C, dan kurva posisi $y(t)$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.85cm and 0.85cm,
+    box/.style={draw, rounded corners=3pt, minimum height=1.0cm, minimum width=2.4cm, align=center, font=\scriptsize, fill=blue!6},
+    >=Stealth
+]
+    % Jalur eksperimen (atas)
+    \node[box, fill=cyan!8] (vid) {Rekaman video\\yoyo ($60\,\text{fps}$)};
+    \node[box, right=of vid, fill=cyan!8] (frm) {Pembacaan frame\\($n_{\text{start}}, n_{\text{stop}}, y_j$)};
+    \node[box, right=of frm, fill=cyan!8] (olah) {\texttt{olah\_data.py} \&\\\texttt{uncertainty.py}};
+    \node[box, right=of olah, fill=orange!10] (csve) {Data CSV\\eksperimen};
+
+    % Jalur simulasi (bawah)
+    \node[box, below=1.2cm of vid, fill=green!8] (par) {Parameter ukur\\($m, d_a, R, d_s, h$)};
+    \node[box, right=of par, fill=green!8] (gui) {\texttt{gui.py} (Tkinter)\\\& \texttt{run\_all.py}};
+    \node[box, right=of gui, fill=green!8] (sim) {\texttt{simulation.py} /\\\texttt{physics\_model.py}};
+    \node[box, right=of sim, fill=orange!10] (csvs) {Data CSV simulasi\\(\texttt{ringkasan\_hasil.csv})};
+
+    % MATLAB verifikasi silang & Gnuplot
+    \node[box, below=0.85cm of sim, fill=purple!8] (mat) {\texttt{verifikasi.m}\\(MATLAB \texttt{ode45})};
+    \node[box, right=0.9cm of $(csve)!0.5!(csvs)$, fill=red!8] (gp) {Analisis galat (Python)\\\& grafik (\texttt{plot\_yoyo.gp})};
+
+    \draw[->, thick] (vid) -- (frm);
+    \draw[->, thick] (frm) -- (olah);
+    \draw[->, thick] (olah) -- (csve);
+    \draw[->, thick] (par) -- (gui);
+    \draw[->, thick] (gui) -- (sim);
+    \draw[->, thick] (sim) -- (csvs);
+    \draw[<->, thick] (sim) -- node[right, font=\scriptsize] {Validasi silang} (mat);
+    \draw[->, thick] (csve) -- (gp);
+    \draw[->, thick] (csvs) -- (gp);
+\end{tikzpicture}
+\caption{Alur kerja terintegrasi eksperimen, simulasi Python, validasi silang MATLAB, dan visualisasi Gnuplot.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Rancangan Pengukuran}
+Peralatan terdiri atas rangka penahan tali, kamera berkecepatan frame tetap pada tripod, latar dengan penggaris atau tanda ketinggian $h$ sebagai skala, pencahayaan merata, serta marka kontras pada sisi cakram yoyo. Dimensi diukur dengan jangka sorong ($\pm 0{,}02\,\text{mm}$), mikrometer sekrup ($\pm 0{,}01\,\text{mm}$), dan neraca digital ($\pm 0{,}01\,\text{g}$).
+
+\subsection{Prosedur Eksperimen}
+\begin{enumerate}
+    \item Ukur massa dan dimensi tiap komponen, lalu pastikan massa total $m$ konstan untuk seluruh konfigurasi.
+    \item Rakit yoyo pada kombinasi diameter poros dan distribusi massa yang diuji, kemudian lilitkan tali secara rapat dan seragam.
+    \item Atur kamera tegak lurus bidang gerak, tetapkan skala acuan, dan rekam pelepasan yoyo dari keadaan diam tanpa dorongan awal sebanyak 10 pengulangan per kombinasi secara acak.
+    \item Ekstrak nomor frame dan posisi $y_j$ ke berkas CSV, lalu jalankan \texttt{olah\_data.py} untuk menghitung $\bar{t}_{\text{exp}}$, simpangan baku, $I_{\text{exp}}$, dan ketidakpastian GUM.
+\end{enumerate}
+
+\subsection{Prosedur Validasi Model}
+Koefisien $b$ dan $C_d$ diestimasi pada satu kombinasi acuan, kemudian dipakai tetap untuk seluruh kombinasi lain. Kinerja model dievaluasi dengan $\varepsilon_t, \varepsilon_I$, RMSE posisi, dan perbandingan terhadap $2\,u(I_{\text{exp}})$. Konsistensi numerik antar-solver diverifikasi melalui \texttt{matlab/verifikasi.m}.
+
+\subsection{Hasil Simulasi dan Pengujian Alur Kerja}
+Eksekusi penuh skrip \texttt{python/run\_all.py} pada 12 kombinasi ($4 \times 3$, dengan dataset uji terkalibrasi sebagai penguji pipeline sebelum perekaman fisik) menghasilkan ringkasan pada Tabel~\ref{tab:hasil_pipeline}.
+
+\begin{table}[H]
+\centering
+\caption{Hasil simulasi Python dan pengujian alur analisis pada 12 kombinasi faktorial ($h = 1{,}00\,\text{m}$).}
+\label{tab:hasil_pipeline}
+\scriptsize
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Komb.} & $I_{\text{teori}}$ & $I_{\text{exp}} \pm u$ & $\alpha_C$ & $t_A$ & $t_B$ & $t_C$ & $t_{\text{uji}} \pm u$ & $\varepsilon_{t,C}$ & RMSE $C$ \\
+ & ($10^{-4}\text{ kg}\cdot\text{m}^2$) & ($10^{-4}\text{ kg}\cdot\text{m}^2$) & ($\text{rad/s}^2$) & (s) & (s) & (s) & (s) & (\%) & (mm) \\
+\midrule
+\texttt{d6\_M1}  & 0,932 & 0,962 $\pm$ 0,009 & 52,66 & 3,7831 & 2,9260 & 2,9543 & 2,9719 $\pm$ 0,0132 & 0,59 & 3,18 \\
+\texttt{d6\_M2}  & 1,209 & 1,232 $\pm$ 0,014 & 40,90 & 4,3023 & 3,3238 & 3,3521 & 3,3539 $\pm$ 0,0192 & 0,05 & 2,81 \\
+\texttt{d6\_M3}  & 1,458 & 1,479 $\pm$ 0,007 & 34,07 & 4,7207 & 3,6446 & 3,6730 & 3,6698 $\pm$ 0,0087 & 0,09 & 3,27 \\
+\texttt{d8\_M1}  & 0,925 & 0,959 $\pm$ 0,007 & 62,47 & 2,9181 & 2,4700 & 2,4900 & 2,5125 $\pm$ 0,0091 & 0,90 & 2,74 \\
+\texttt{d8\_M2}  & 1,204 & 1,258 $\pm$ 0,009 & 48,49 & 3,3193 & 2,8065 & 2,8264 & 2,8668 $\pm$ 0,0094 & 1,41 & 2,84 \\
+\texttt{d8\_M3}  & 1,452 & 1,484 $\pm$ 0,009 & 40,44 & 3,6392 & 3,0750 & 3,0949 & 3,1080 $\pm$ 0,0087 & 0,42 & 3,00 \\
+\texttt{d10\_M1} & 0,917 & 0,942 $\pm$ 0,007 & 72,85 & 2,3772 & 2,1192 & 2,1337 & 2,1462 $\pm$ 0,0070 & 0,58 & 2,74 \\
+\texttt{d10\_M2} & 1,198 & 1,229 $\pm$ 0,013 & 56,49 & 2,7048 & 2,4085 & 2,4230 & 2,4387 $\pm$ 0,0123 & 0,64 & 2,99 \\
+\texttt{d10\_M3} & 1,444 & 1,482 $\pm$ 0,009 & 47,19 & 2,9627 & 2,6364 & 2,6509 & 2,6696 $\pm$ 0,0079 & 0,70 & 3,10 \\
+\texttt{d12\_M1} & 0,908 & 0,931 $\pm$ 0,010 & 83,52 & 2,0073 & 1,8476 & 1,8585 & 1,8695 $\pm$ 0,0095 & 0,58 & 2,85 \\
+\texttt{d12\_M2} & 1,190 & 1,224 $\pm$ 0,011 & 64,70 & 2,2848 & 2,1006 & 2,1116 & 2,1288 $\pm$ 0,0089 & 0,81 & 3,15 \\
+\texttt{d12\_M3} & 1,434 & 1,479 $\pm$ 0,012 & 54,17 & 2,4997 & 2,2968 & 2,3077 & 2,3306 $\pm$ 0,0091 & 0,98 & 2,73 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Berdasarkan Tabel~\ref{tab:hasil_pipeline}, galat kekekalan energi maksimum pada Konfigurasi C tercatat sebesar $\varepsilon_{E,\max} = 8{,}437 \times 10^{-15}$, rata-rata $|\varepsilon_t|$ turun dari $15{,}65\%$ (Model A) dan $1{,}31\%$ (Model B) menjadi $0{,}65\%$ (Model C), serta analisis sensitivitas pada titik acuan \texttt{d8\_M2} memberikan $S_R = 0{,}959$, $S_{d_a} = -0{,}650$, dan $S_{d_s} = -0{,}340$.
+
+% ==============================================================================
+\section*{Singkatan}
+% ==============================================================================
+\begin{table}[H]
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Singkatan} & \textbf{Keterangan} \\
+\midrule
+CSV & \emph{Comma-Separated Values} \\
+fps & \emph{Frames per second} \\
+GUI & \emph{Graphical User Interface} \\
+GUM & \emph{Guide to the Expression of Uncertainty in Measurement} \\
+ODE & \emph{Ordinary Differential Equation} \\
+RMSE & \emph{Root Mean Square Error} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\begin{thebibliography}{10}
+% ==============================================================================
+\bibitem{jin2002}
+H.~L. Jin and M.~Zackenhouse, ``Yoyo Dynamics: Sequence of Collisions Captured by a Restitution Effect,'' \emph{Journal of Dynamic Systems, Measurement, and Control}, vol.~124, no.~3, pp.~390--397, 2002. DOI: \texttt{10.1115/1.1485750}.
+
+\bibitem{kleppner2014}
+D.~Kleppner and R.~Kolenkow, \emph{An Introduction to Mechanics}, 2nd~ed. Cambridge: Cambridge University Press, 2014.
+
+\bibitem{salinas2020}
+I.~Salinas, M.~Monteiro, A.~C. Mart\'i, and J.~A. Monsoriu, ``Analyzing the Dynamics of a Yo-Yo Using a Smartphone Gyroscope Sensor,'' \emph{The Physics Teacher}, vol.~58, no.~8, pp.~569--571, 2020. DOI: \texttt{10.1119/10.0002379}.
+
+\bibitem{eadkhong2012}
+T.~Eadkhong, R.~Rajsadorn, P.~Jannual, and S.~Danworaphong, ``Rotational Dynamics with Tracker,'' \emph{European Journal of Physics}, vol.~33, p.~615, 2012. DOI: \texttt{10.1088/0143-0807/33/3/615}.
+
+\bibitem{gum2008}
+BIPM, IEC, IFCC, ILAC, ISO, IUPAC, IUPAP, and OIML, \emph{Evaluation of measurement data --- Guide to the expression of uncertainty in measurement (GUM)}, JCGM 100:2008, 2008.
+
+\bibitem{harris2020}
+C.~R. Harris \emph{et al.}, ``Array Programming with NumPy,'' \emph{Nature}, vol.~585, pp.~357--362, 2020. DOI: \texttt{10.1038/s41586-020-2649-2}.
+
+\bibitem{virtanen2020}
+P.~Virtanen \emph{et al.}, ``SciPy 1.0: Fundamental Algorithms for Scientific Computing in Python,'' \emph{Nature Methods}, vol.~17, no.~3, pp.~261--272, 2020. DOI: \texttt{10.1038/s41592-019-0686-2}.
+
+\bibitem{matlab2024}
+The MathWorks, Inc., ``\texttt{ode45} --- Solve nonstiff differential equations,'' MATLAB Documentation, 2024.
+
+\bibitem{gnuplot2024}
+T.~Williams and C.~Kelley, ``Gnuplot: An Interactive Plotting Program,'' [Online]. Tersedia: \url{http://www.gnuplot.info/}.
+\end{thebibliography}
+
+\end{document}
