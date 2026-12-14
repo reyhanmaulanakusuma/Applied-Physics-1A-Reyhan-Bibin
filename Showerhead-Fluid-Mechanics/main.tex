@@ -1,0 +1,304 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,cite,url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{figures/}}
+\renewcommand{\abstractname}{Abstrak}
+\renewcommand{\IEEEkeywordsname}{Kata kunci}
+\renewcommand{\refname}{Daftar Pustaka}
+\renewcommand{\figurename}{Gambar}
+\renewcommand{\tablename}{Tabel}
+\newcommand{\unit}[1]{\,\mathrm{#1}}
+\newcommand{\grafik}[3]{\begin{figure}[!t]\centering\includegraphics[width=\columnwidth]{#1}\caption{#2}\label{#3}\end{figure}}
+\begin{document}
+\title{Analisis Pengaruh Diameter dan Jumlah Lubang Nosel Shower terhadap Debit, Kecepatan Aliran, dan Konsumsi Air Menggunakan Python dan Verifikasi MATLAB}
+\author{\IEEEauthorblockN{Reyhan Maulana Kusuma\textsuperscript{1}, Bintang Annisa Wijaya Sitompul\textsuperscript{2}}
+\IEEEauthorblockA{NRP: 2042261033\textsuperscript{1}, 2042261050\textsuperscript{2}\\
+Department of Instrumentation Engineering Technology, Faculty of Vocational Studies\\
+Institut Teknologi Sepuluh Nopember (ITS), Surabaya, Indonesia\\
+Email: 2042261033@student.its.ac.id\textsuperscript{1}, 2042261050@student.its.ac.id\textsuperscript{2}}}
+\maketitle
+\begin{abstract}
+Shower merupakan peralatan rumah tangga yang menggunakan prinsip mekanika fluida untuk mengalirkan air melalui sejumlah lubang kecil. Penelitian ini bertujuan mengetahui pengaruh diameter lubang, jumlah lubang, dan beda tekanan terhadap debit, kecepatan nominal, serta konsumsi air. Model aliran tunak disusun berdasarkan persamaan kontinuitas dan Bernoulli dengan koefisien debit asumsi sebesar 0,65. Sebanyak 60 titik simulasi dihitung menggunakan Python dalam empat skenario, kemudian debit dihitung ulang menggunakan MATLAB dan divisualisasikan dengan Gnuplot. Pada diameter 0,7 mm, jumlah 40 lubang, dan beda tekanan 50 kPa, diperoleh debit 6,009596 L/menit, kecepatan nominal 6,506510 m/s, dan konsumsi air 30,047981 L selama lima menit. Perubahan diameter dari 1,0 menjadi 0,7 mm menghasilkan pengurangan konsumsi teoritis sebesar 51\% pada parameter lain yang tetap. Tiga konfigurasi dengan luas total lubang sama menghasilkan debit sekitar 6,132241 L/menit. RMSE debit dan galat maksimum tercatat nol pada keempat skenario verifikasi. Kesamaan tersebut menunjukkan konsistensi perhitungan, bukan bukti akurasi terhadap shower nyata. Hasil penelitian dapat digunakan sebagai dasar untuk merancang eksperimen berbasis Arduino serta menentukan pengaruh geometri nosel dengan lebih terukur.
+\end{abstract}
+\begin{IEEEkeywords}
+mekanika fluida, shower, Bernoulli, kontinuitas, debit air, verifikasi numerik
+\end{IEEEkeywords}
+
+\section{Pendahuluan}
+Air merupakan kebutuhan sehari-hari, salah satunya untuk mandi. Penggunaan shower memungkinkan air dialirkan melalui beberapa lubang kecil sehingga menghasilkan pancaran yang tersebar. Namun, shower yang terlihat memiliki pancaran kuat belum tentu menggunakan air lebih sedikit. Jumlah air yang keluar dipengaruhi oleh desain lubang serta tekanan air yang tersedia. Oleh karena itu, hubungan antara ukuran lubang dan karakteristik aliran perlu dipahami sebelum menentukan desain yang lebih hemat air.
+
+Zhang dkk. \cite{zhang2021} mengembangkan model pancaran shower dan menguji prediksi gaya, penurunan temperatur, serta distribusi air melalui eksperimen. Penelitian tersebut menunjukkan bahwa karakteristik keluaran shower tidak hanya ditentukan oleh debit. Binks dkk. \cite{binks2017} membahas pengaruh pengaturan durasi mandi terhadap penggunaan energi rumah tangga, sedangkan Kenway dkk. \cite{kenway2019} memodelkan hubungan penggunaan air dan energi pada sistem shower. Liang dan Kenway \cite{liang2025} menggunakan data pengukuran aktivitas mandi untuk menilai peluang penghematan melalui shower yang lebih efisien. Teknologi atomisasi juga menjadi alternatif untuk mengurangi pemakaian air, tetapi karakteristik aerosol dan aspek kesehatan harus diperhatikan \cite{niculita2023}. Penelitian ini tidak membahas pemanasan air maupun kesehatan pengguna.
+
+Pada mata kuliah Fisika Terapan, fenomena aliran shower dapat dijelaskan melalui persamaan kontinuitas dan Bernoulli. Dengan memanfaatkan kedua persamaan tersebut, debit dapat dihitung berdasarkan luas lubang serta beda tekanan. Perhitungan dapat dilakukan secara berulang dengan Python sehingga perubahan setiap variabel mudah diamati. MATLAB digunakan untuk memeriksa kembali hasil perhitungan, sedangkan Gnuplot digunakan untuk menyajikan grafik.
+
+Tujuan penelitian adalah (1) mengetahui hubungan diameter, jumlah lubang dan tekanan terhadap debit; (2) memperkirakan kecepatan nominal dan konsumsi air; (3) membandingkan tiga desain dengan luas bukaan total yang sama; dan (4) memeriksa konsistensi hasil Python dan MATLAB. Kontribusi pada tingkat proyek ini adalah perbandingan terkontrol antara desain dengan jumlah lubang berbeda tetapi luas total sama, disertai analisis sensitivitas. Penelitian dibatasi pada simulasi analitik dan verifikasi numerik; pengukuran fisik belum dilakukan.
+
+\section{Dasar Teori dan Kajian Literatur}
+\subsection{Fenomena aliran pada shower}
+Air masuk dari pipa menuju ruang kepala shower, kemudian keluar melalui lubang nosel ke udara bebas. Gambar~\ref{fig:shower} memperlihatkan penyederhanaan sistem. Tekanan ruang sebelum nosel dianggap seragam dan kecepatan di ruang tersebut dianggap kecil dibandingkan kecepatan pada lubang. Beda ketinggian di dalam kepala shower diabaikan.
+\begin{figure}[!t]
+\centering
+\begin{tikzpicture}[x=0.88cm,y=0.85cm,>=Latex,font=\footnotesize]
+\fill[cyan!13] (-0.25,2.8) rectangle (0.25,4.1);
+\draw[thick] (-0.25,4.1)--(-0.25,2.8)--(-1.55,2.25)--(-1.55,1.9);
+\draw[thick] (0.25,4.1)--(0.25,2.8)--(1.55,2.25)--(1.55,1.9);
+\fill[cyan!13] (-0.25,2.8)--(-1.55,2.25)--(-1.55,1.9)--(1.55,1.9)--(1.55,2.25)--(0.25,2.8)--cycle;
+\draw[thick] (-0.25,2.8)--(-1.55,2.25)--(-1.55,1.9) (0.25,2.8)--(1.55,2.25)--(1.55,1.9);
+\fill[gray!30] (-1.57,1.9) rectangle (1.57,1.72);
+\draw[thick] (-1.57,1.9) rectangle (1.57,1.72);
+\foreach \x in {-1.2,-0.8,-0.4,0,0.4,0.8,1.2}{\fill[white] (\x-0.045,1.71) rectangle (\x+0.045,1.91);\draw[blue!65!black,->,line width=0.7pt] (\x,1.67)--({1.16*\x},0.35);}
+\draw[blue!65!black,->,thick] (0,3.9)--(0,3.15);
+\node[anchor=west] at (.45,3.65){Air masuk};
+\draw[->] (2.45,2.85)--(.65,2.28);\node[anchor=east,align=right] at (3.0,3.05){Ruang $P_1$};
+\draw[->] (-2.0,1.45)--(-1.19,1.82);\node[anchor=east] at (-1.8,1.3){Nosel};
+\node[anchor=west,align=left] at (1.55,.85){$P_2=P_{\rm atm}$};
+\node[align=center] at (0,-.02){Pancaran air ($Q$, $v_n$)};
+\end{tikzpicture}
+\caption{Ilustrasi penampang shower dan besaran aliran. Skema konseptual buatan penulis, tidak berskala.}
+\label{fig:shower}
+\end{figure}
+
+\subsection{Persamaan kontinuitas}
+Pada aliran tunak zat cair yang dianggap tidak mampat, massa yang masuk sama dengan massa yang keluar. Jika tidak ada kebocoran, maka debit total adalah
+\begin{equation} Q=A_1v_1=\sum_{i=1}^{N} A_i v_i .\label{eq:cont}\end{equation}
+Untuk $N$ lubang lingkaran yang berdiameter sama $d$, luas bukaan total menjadi
+\begin{equation} A_t=N\frac{\pi d^2}{4}.\label{eq:area}\end{equation}
+Kecepatan nominal keluaran didefinisikan sebagai $v_n=Q/A_t$. Nilai ini merupakan kecepatan rata-rata berdasarkan luas geometris lubang, bukan kecepatan lokal tiap pancaran.
+
+\subsection{Persamaan Bernoulli dan koefisien debit}
+Pada aliran ideal, hubungan energi antara dua titik sepanjang garis arus dinyatakan sebagai
+\begin{equation}
+ P_1+\tfrac12\rho v_1^2+\rho gz_1=P_2+\tfrac12\rho v_2^2+\rho gz_2.
+\label{eq:bern}
+\end{equation}
+Dengan $v_1\approx0$, $z_1\approx z_2$, serta $\Delta P=P_1-P_2>0$, diperoleh kecepatan ideal
+\begin{equation} v_{\rm id}=\sqrt{\frac{2\Delta P}{\rho}}.\label{eq:vid}\end{equation}
+Dalam aliran nyata, gesekan dan penyempitan pancaran menyebabkan debit berbeda dari nilai ideal. Koefisien debit $C_d$ digunakan sebagai faktor koreksi. Dengan menggabungkan (\ref{eq:area}) dan (\ref{eq:vid}), diperoleh
+\begin{equation}\boxed{Q=C_dN\frac{\pi d^2}{4}\sqrt{\frac{2\Delta P}{\rho}}.}\label{eq:q}\end{equation}
+Kecepatan nominal mengikuti
+\begin{equation}v_n=\frac{Q}{A_t}=C_d\sqrt{\frac{2\Delta P}{\rho}}.\label{eq:vn}\end{equation}
+Koefisien debit tidak selalu tetap. Abd dkk. \cite{abd2019} meneliti pengaruh diameter dan bilangan Reynolds terhadap koefisien debit dan tekanan dinding. Ahmed dan Ghanem \cite{ahmed2020} menunjukkan pentingnya geometri dan bilangan Reynolds pada orifis dengan aliran Reynolds rendah. Gulsacan dkk. \cite{gulsacan2024} mengamati pengaruh rasio ketebalan pelat terhadap diameter pada struktur aliran. Hasil studi tersebut menjadi alasan untuk menguji $C_d$ pada shower nyata, bukan mengambil korelasi orifis industri secara langsung. Pada model awal ini $C_d=0,65$ dipilih sebagai asumsi, tidak diperoleh dari kalibrasi.
+
+\subsection{Konsumsi air dan estimasi gaya pancaran}
+Jika debit tetap selama penggunaan, volume air dan persentase penghematan terhadap desain acuan dapat dihitung sebagai
+\begin{align} V&=Q_Lt, \label{eq:vol}\\ S&=\frac{V_{\rm acuan}-V_{\rm uji}}{V_{\rm acuan}}\times100\%.\label{eq:save}\end{align}
+Di sini $Q_L=60000Q$ dalam L/menit apabila $Q$ dalam m$^3$/s dan $t$ dalam menit. Sebagai besaran tambahan, pendekatan perubahan momentum untuk pancaran normal yang ditahan bidang memberi indeks gaya
+\begin{equation}F^*=\rho Qv_n.\label{eq:force}\end{equation}
+Indeks tersebut mengabaikan pecahnya pancaran, sudut semprotan, gravitasi sepanjang lintasan dan distribusi kecepatan lokal. Karena itu $F^*$ tidak boleh dianggap sebagai gaya pancaran yang sudah terukur ataupun ukuran langsung kenyamanan.
+
+\subsection{Geometri beberapa lubang}
+Kajian multi-orifis oleh Mehmood dkk. \cite{mehmood2019} dan Raheem dkk. \cite{raheem2021} memperlihatkan bahwa luas relatif bukaan serta jumlah lubang dapat memengaruhi kehilangan tekanan. Moosa dan Hekmat \cite{moosa2019} menelaah karakteristik turbulensi serta gangguan aliran hulu, sedangkan Golijanek-J\k{e}drzejczyk dkk. \cite{golijanek2022} membandingkan simulasi dan eksperimen aliran melalui multi-orifis. Wu dkk. \cite{wu2023} meneliti faktor geometri terhadap penurunan tekanan pada pelat multi-orifis. Penelitian Almutairi dkk. \cite{almutairi2023} juga memperlihatkan bahwa kontaminasi dapat mengubah koefisien debit pada orifis gas; hal ini menjadi motivasi untuk mempertimbangkan kebersihan lubang shower pada pengujian mendatang. Pada aplikasi nosel kabut air, Shrigondekar dkk. \cite{shrigondekar2020} mengukur beberapa karakteristik semprotan termasuk koefisien debit dan distribusi ukuran tetesan. Studi pendukung tersebut berbeda objek dan rentang operasi dari shower rumah tangga, sehingga digunakan untuk menjelaskan keterbatasan model sederhana, bukan untuk menetapkan nilai $C_d$ atau klaim performa.
+
+\section{Metodologi Penelitian}
+\subsection{Parameter dan skenario simulasi}
+Penelitian menggunakan pendekatan kuantitatif dengan model aliran tunak. Air dianggap memiliki massa jenis konstan, semua lubang identik dalam satu desain, tidak ada kebocoran, dan tekanan keluar sama dengan tekanan atmosfer. Parameter dasar diperlihatkan pada Tabel~\ref{tab:param}. Nilai tekanan merupakan beda tekanan di nosel, bukan tekanan nominal pompa.
+\begin{table}[!t]\centering
+\caption{Parameter awal model simulasi}\label{tab:param}
+\begin{tabular}{lll}\toprule
+Besaran & Simbol & Nilai \\\midrule
+Diameter lubang & $d$ & 0,7 mm\\
+Jumlah lubang & $N$ & 40\\
+Beda tekanan & $\Delta P$ & 50 kPa\\
+Massa jenis air & $\rho$ & 998 kg/m$^3$\\
+Koefisien debit & $C_d$ & 0,65\\
+Durasi penggunaan & $t$ & 5 menit\\\bottomrule
+\end{tabular}
+\end{table}
+Variasi dilakukan satu per satu agar pengaruh setiap parameter dapat diamati secara terpisah (Tabel~\ref{tab:scenario}). Pada skenario keempat, jumlah dan diameter diubah bersamaan agar luas bukaan tetap sama. Debit, kecepatan nominal, volume, dan indeks gaya dihitung pada setiap titik.
+\begin{table}[!t]\centering\caption{Skenario simulasi}\label{tab:scenario}
+\footnotesize
+\begin{tabular}{@{}p{.20\columnwidth}p{.39\columnwidth}p{.20\columnwidth}r@{}}\toprule
+Skenario & Variasi (langkah) & Tetap & $n$\\\midrule
+Diameter & 0,30--1,20 mm (0,05) & $N,\Delta P$ & 19\\
+Jumlah & 10--100 (5) & $d,\Delta P$ & 19\\
+Tekanan & 10--100 kPa (5) & $d,N$ & 19\\
+Desain & 20, 40, 80 lubang & $A_t,\Delta P$ & 3\\\midrule
+Total & & &60\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Alur komputasi}
+Python dijalankan melalui Visual Studio Code untuk membaca parameter, melakukan konversi satuan, menghitung (\ref{eq:area})--(\ref{eq:force}), dan mengekspor data CSV. MATLAB membaca parameter serta variabel bebas dari CSV, lalu menghitung ulang debit dan besaran turunannya secara terpisah. Gnuplot membaca tabel perbandingan hasil untuk menghasilkan enam grafik. Alur pada Gambar~\ref{fig:flow} menjelaskan hubungan ketiga perangkat lunak.
+\begin{figure}[!t]\centering
+\begin{tikzpicture}[node distance=3.5mm,>=Latex,font=\footnotesize, box/.style={draw=black!65,rounded corners=2pt,fill=blue!4,text width=5.5cm,align=center,minimum height=7mm}]
+\node[box](a){Parameter dan persamaan fisika};
+\node[box,below=of a](b){Python: 4 skenario, 60 titik};
+\node[box,below=of b](c){CSV: parameter dan hasil simulasi};
+\node[box,below=of c](d){MATLAB: hitung ulang, RMSE, galat};
+\node[box,below=of d](e){Gnuplot: enam grafik perbandingan};
+\node[box,below=of e](f){Analisis, paper LaTeX dan arsip GitHub};
+\foreach \u/\v in {a/b,b/c,c/d,d/e,e/f}{\draw[->] (\u)--(\v);}
+\end{tikzpicture}
+\caption{Alur pengolahan data simulasi dan verifikasi.}
+\label{fig:flow}\end{figure}
+
+\subsection{Contoh perhitungan manual}
+Untuk kondisi awal, diameter 0,7 mm dikonversi menjadi $7\times10^{-4}$ m dan tekanan 50 kPa menjadi 50000 Pa. Luas total lubang adalah
+\begin{align*}
+A_t&=40\frac{\pi(7\times10^{-4})^2}{4}\\
+&=1,5393804\times10^{-5}\unit{m^2}.
+\end{align*}
+Kecepatan ideal dan nominal berturut-turut adalah
+\begin{align*}v_{\rm id}&=\sqrt{2(50000)/998}=10,010015\unit{m/s},\\ v_n&=0,65(10,010015)=6,506510\unit{m/s}.
+\end{align*}
+Debit hasil model menjadi
+\begin{align*}Q&=(1,5393804\times10^{-5})(6,506510)\\&\approx1,0015994\times10^{-4}\unit{m^3/s},\\ Q_L&=60000Q\approx6,009596\unit{L/min}.
+\end{align*}
+Volume selama lima menit adalah $V=30,047981$ L, sedangkan $F^*\approx0,650388$ N. Hasil tersebut menjadi pemeriksaan manual untuk kondisi dasar.
+
+\subsection{Metode verifikasi numerik}
+Untuk setiap titik data, selisih debit antara MATLAB dan Python dihitung dengan $e_i=Q_{M,i}-Q_{P,i}$ (L/menit). Galat relatif dan RMSE dihitung menggunakan
+\begin{align} E_i&=\left|\frac{e_i}{Q_{P,i}}\right|\times100\%,\label{eq:err}\\
+\mathrm{RMSE}&=\sqrt{\frac{1}{n}\sum_{i=1}^{n}e_i^2}.\label{eq:rmse}\end{align}
+Galat absolut maksimum adalah $\max |e_i|$, sedangkan galat persentase maksimum adalah $\max E_i$. Semua debit pada simulasi bernilai positif sehingga pembagian pada (\ref{eq:err}) dapat dilakukan. Verifikasi ini menguji kesesuaian implementasi persamaan yang sama, bukan kesesuaian model dengan hasil ukur fisik.
+
+\section{Hasil dan Pembahasan}
+\subsection{Pengaruh diameter terhadap debit}
+\grafik{grafik_diameter.png}{Hubungan diameter lubang dengan debit pada $N=40$ dan $\Delta P=50$ kPa (hasil Gnuplot).}{fig:diam}
+Gambar~\ref{fig:diam} menunjukkan kurva yang naik semakin curam ketika diameter membesar. Debit meningkat dari sekitar 1,104 L/menit pada 0,3 mm menjadi 17,661 L/menit pada 1,2 mm. Hubungan ini bersifat kuadratik karena $Q\propto d^2$ saat parameter lain tetap. Ketika diameter menjadi dua kali semula, luas lubang dan debit teoritis menjadi empat kali. Hal ini tidak berarti kecepatan nominal juga menjadi empat kali, karena berdasarkan (\ref{eq:vn}) kecepatan nominal tetap pada beda tekanan dan $C_d$ yang sama.
+
+\subsection{Pengaruh jumlah lubang terhadap debit}
+\grafik{grafik_jumlah.png}{Hubungan jumlah lubang dengan debit pada $d=0,7$ mm dan $\Delta P=50$ kPa.}{fig:jumlah}
+Pada Gambar~\ref{fig:jumlah}, debit meningkat secara linear dari 1,502 L/menit untuk 10 lubang menjadi 15,024 L/menit untuk 100 lubang. Pada kondisi model ini penambahan satu lubang memberikan kenaikan sekitar 0,15024 L/menit. Ketika jumlah lubang menjadi dua kali, luas total serta debit juga menjadi dua kali. Pada shower nyata, peningkatan debit dapat menurunkan tekanan suplai jika kapasitas sumber terbatas. Kondisi tersebut belum diperhitungkan pada model.
+
+\subsection{Pengaruh beda tekanan terhadap debit}
+\grafik{grafik_tekanan.png}{Hubungan beda tekanan dengan debit pada $d=0,7$ mm dan $N=40$.}{fig:tekanan}
+Gambar~\ref{fig:tekanan} memperlihatkan kenaikan debit dari 2,688 L/menit pada 10 kPa menjadi 8,499 L/menit pada 100 kPa. Kurva melandai karena debit berbanding lurus dengan akar kuadrat tekanan. Sebagai contoh, kenaikan tekanan dari 50 menjadi 100 kPa meningkatkan debit sekitar 41,4\%, bukan 100\%. Dengan demikian, tekanan perlu dijaga ketika membandingkan dua desain nosel.
+
+\subsection{Pengaruh tekanan terhadap kecepatan nominal}
+\grafik{grafik_kecepatan.png}{Hubungan beda tekanan dengan kecepatan nominal keluaran.}{fig:velocity}
+Berdasarkan Gambar~\ref{fig:velocity}, kecepatan nominal meningkat dari 2,910 m/s pada 10 kPa menjadi 9,202 m/s pada 100 kPa. Bentuk kurva sesuai dengan (\ref{eq:vn}), yaitu $v_n\propto\sqrt{\Delta P}$. Pada tekanan dasar, kecepatan ideal 10,010 m/s lebih besar dari kecepatan nominal 6,507 m/s karena adanya faktor koreksi debit. Perbedaan ini bukan hasil pengukuran kehilangan energi secara langsung.
+
+\subsection{Pengaruh diameter terhadap konsumsi air}
+\grafik{grafik_konsumsi.png}{Konsumsi air selama lima menit untuk variasi diameter pada kondisi dasar.}{fig:volume}
+Pada Gambar~\ref{fig:volume}, konsumsi air mengikuti pola kuadratik debit karena waktu penggunaan tetap lima menit. Tabel~\ref{tab:water} menunjukkan beberapa titik dari data simulasi. Pengurangan diameter dari 1,0 menjadi 0,7 mm menghasilkan penghematan teoritis $1-(0,7/1,0)^2=51\%$, atau sekitar 31,27 L dalam lima menit. Penghematan ini hanya berlaku pada kondisi yang ditentukan; pengguna dapat mengubah durasi mandi atau tekanan sehingga penghematan nyata berbeda.
+\begin{table}[!t]\centering\caption{Perbandingan debit dan konsumsi teoritis}\label{tab:water}
+\begin{tabular}{rrr}\toprule
+$d$ (mm)&$Q_L$ (L/menit)&$V$ (L)\\\midrule
+0,3&1,104&5,52\\
+0,5&3,066&15,33\\
+0,7&6,010&30,05\\
+0,9&9,934&49,67\\
+1,0&12,264&61,32\\
+1,2&17,661&88,30\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Perbandingan desain dengan luas bukaan sama}
+\begin{figure}[!t]\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize]
+\foreach \x/\n/\rad/\lab/\diam in {0/20/.050/A/1,2.7/40/.035355/B/0.7071,5.4/80/.025/C/0.5}{
+ \fill[gray!15] (\x,0) circle (1.04);\draw[gray!80] (\x,0) circle (1.04);
+ \pgfmathtruncatemacro{\last}{\n-1}
+ \foreach \i in {0,...,\last}{\pgfmathsetmacro{\r}{0.91*sqrt((\i+0.5)/\n)}\pgfmathsetmacro{\a}{\i*137.507764}\fill[blue!55!black] ({\x+\r*cos(\a)},{\r*sin(\a)}) circle (\rad);}
+ \node[align=center] at (\x,-1.42){Desain \lab\\ $N=\n$, $d=\diam$ mm};
+}
+\end{tikzpicture}
+\caption{Ilustrasi tiga susunan lubang dengan luas bukaan total sama; diameter luar pelat dibuat sama untuk ilustrasi. Tidak berskala.}\label{fig:designsketch}
+\end{figure}
+\grafik{grafik_desain.png}{Perbandingan debit pada tiga desain dengan luas bukaan total tetap sekitar 15,708 mm$^2$.}{fig:design}
+Konfigurasi pada Gambar~\ref{fig:designsketch} memiliki 20, 40 dan 80 lubang. Diameter dipilih berdasarkan hubungan $d=\sqrt{4A_t/(N\pi)}$. Hasil perhitungan pada Tabel~\ref{tab:design} dan Gambar~\ref{fig:design} menunjukkan bahwa debit ketiganya sama sekitar 6,132 L/menit. Grafik datar bukan kesalahan program, melainkan konsekuensi bahwa luas total, tekanan, dan $C_d$ dibuat tetap. Nilai diameter desain B yang ditampilkan telah dibulatkan; program menggunakan $1/\sqrt{2}$ mm.
+\begin{table}[!t]\centering\caption{Hasil tiga konfigurasi dengan luas total sama}\label{tab:design}
+\footnotesize
+\begin{tabular}{lrrr}\toprule
+Besaran & A & B & C\\\midrule
+Jumlah lubang &20&40&80\\
+Diameter (mm)&1,0000&0,7071&0,5000\\
+Luas total (mm$^2$)&15,708&15,708&15,708\\
+Debit (L/menit)&6,132&6,132&6,132\\
+Kecepatan (m/s)&6,507&6,507&6,507\\
+Konsumsi (L)&30,661&30,661&30,661\\
+Indeks gaya (N)&0,664&0,664&0,664\\\bottomrule
+\end{tabular}\end{table}
+
+Meskipun debit sama, ketiga desain belum tentu menghasilkan distribusi pancaran dan kenyamanan yang sama. Diameter memengaruhi perbandingan ketebalan terhadap diameter dan bilangan Reynolds, sedangkan jumlah lubang memengaruhi jarak antarpancaran. Model ini tidak dapat membedakan efek tersebut karena menggunakan satu $C_d$ tetap. Dengan demikian, hasil utama skenario ini adalah identifikasi kondisi kesetaraan hidrolik teoritis yang dapat dijadikan acuan untuk eksperimen, bukan klaim bahwa ketiga shower benar-benar memiliki performa identik.
+
+\subsection{Verifikasi Python dan MATLAB}
+\grafik{grafik_verifikasi_matlab.png}{Grafik verifikasi dari MATLAB (tampilan terang) pada variasi diameter.}{fig:matlab}
+Gambar~\ref{fig:matlab} menunjukkan garis Python dan titik MATLAB saling berimpit. Hasil yang sama secara visual juga terlihat pada keenam grafik Gnuplot. Berdasarkan berkas \texttt{ringkasan\_verifikasi.csv} hasil eksekusi MATLAB, seluruh nilai RMSE, galat absolut maksimum, dan galat persentase maksimum debit tercatat nol, seperti pada Tabel~\ref{tab:verify}.
+\begin{table}[!t]\centering\caption{Ringkasan verifikasi numerik dari CSV MATLAB}\label{tab:verify}
+\footnotesize
+\begin{tabular}{lrrr}\toprule
+Skenario& RMSE & Galat maks. & Galat maks.\\
+& (L/menit)& (L/menit)& (\%)\\\midrule
+Diameter&0&0&0\\
+Jumlah&0&0&0\\
+Tekanan&0&0&0\\
+Desain&0&0&0\\\bottomrule
+\end{tabular}\end{table}
+Kedua program memakai persamaan dan parameter yang sama. Maka hasil tersebut menunjukkan tidak ada selisih debit pada angka yang dilaporkan oleh program. Nilai RMSE ini tidak sama dengan ketidakpastian pengukuran dan tidak dapat digunakan untuk menyatakan bahwa model memiliki akurasi 100\% terhadap shower nyata. Grafik volume dan kecepatan turut menunjukkan kecocokan visual, tetapi tabel RMSE hanya menghitung debit.
+
+\subsection{Analisis sensitivitas dan batas model}
+Persamaan (\ref{eq:q}) dapat digunakan untuk mengukur seberapa peka debit terhadap perubahan parameter kecil. Dengan mendiferensialkan logaritma debit diperoleh
+\begin{equation}
+\frac{\mathrm{d}Q}{Q}=\frac{\mathrm{d}C_d}{C_d}+\frac{\mathrm{d}N}{N}+2\frac{\mathrm{d}d}{d}+\frac12\frac{\mathrm{d}\Delta P}{\Delta P}-\frac12\frac{\mathrm{d}\rho}{\rho}.
+\label{eq:sens}
+\end{equation}
+Artinya, jika diameter naik 1\%, debit naik sekitar 2\% untuk perubahan kecil. Perubahan tekanan 1\% memberi kenaikan sekitar 0,5\%, sedangkan perubahan jumlah lubang dan $C_d$ sebesar 1\% memberi kenaikan debit sekitar 1\%. Jumlah lubang sebenarnya diskret, sehingga sensitivitas tersebut hanya menyatakan kecenderungan model. Diameter merupakan parameter geometri dengan sensitivitas relatif terbesar dibandingkan jumlah lubang dalam model ini.
+
+Bilangan Reynolds nominal pada lubang dapat diperkirakan dengan $\mathrm{Re}_n=\rho v_nd/\mu$. Jika viskositas dinamik air diasumsikan $1,002\times10^{-3}$ Pa s, kondisi dasar memberi $\mathrm{Re}_n\approx4536$. Pada tiga desain luas sama, nilai nominal sekitar 6480, 4582, dan 3240. Angka ini menunjukkan bahwa walaupun debit total sama, karakteristik aliran lokal belum tentu sama. Batas transisi untuk pipa panjang tidak dapat langsung digunakan untuk menetapkan jenis aliran pada lubang shower yang pendek.
+
+\section{Rancangan Eksperimen dan Ketidakpastian}
+\subsection{Rencana pengukuran berbasis Arduino}
+Sebagai tindak lanjut, eksperimen dirancang menggunakan tangki atau suplai air, pengatur tekanan, sensor tekanan yang sesuai untuk air, sensor debit, kepala shower dengan pelat nosel yang dapat ditukar, dan penampung. Arduino bertugas membaca data sensor. Pengukuran gaya dapat ditambahkan memakai load cell dan modul HX711 dengan pelat penerima yang mengalirkan air keluar agar berat air tertampung tidak ikut terbaca. Rancangan pada Gambar~\ref{fig:experiment} belum direalisasikan.
+\begin{figure}[!t]\centering
+\begin{tikzpicture}[font=\scriptsize,>=Latex,node distance=2.6mm,blk/.style={draw,rounded corners=2pt,align=center,minimum height=8mm,text width=2.3cm,fill=blue!5}]
+\node[blk](s){Suplai air + pengatur tekanan};
+\node[blk,below=of s](q){Sensor debit};
+\node[blk,below=of q](p){Sensor tekanan / titik sadap};
+\node[blk,below=of p](h){Shower dengan pelat nosel};
+\node[blk,below=of h](w){Pelat penerima + penampung};
+\node[blk,right=10mm of p](a){Arduino};
+\node[blk,below=of a](c){CSV eksperimen / Python};
+\foreach \u/\v in {s/q,q/p,p/h,h/w}{\draw[->,blue!60!black] (\u)--(\v);}
+\draw[->,dashed] (q.east)-|(a.north);\draw[->,dashed] (p)--(a);\draw[->] (a)--(c);
+\end{tikzpicture}
+\caption{Rancangan rantai pengukuran. Garis penuh biru: air; garis putus-putus: sinyal sensor.}\label{fig:experiment}
+\end{figure}
+
+Sensor debit perlu dikalibrasi terhadap volume air yang tertampung dalam waktu tertentu, atau massa air dibagi massa jenisnya. Sensor tekanan diperiksa titik nolnya dan dibandingkan dengan alat acuan. Diameter lubang diperiksa dengan alat ukur yang memiliki resolusi memadai. Pada setiap pengujian, tekanan, temperatur, ketebalan pelat, dan jarak penerima pancaran harus dikendalikan sesuai skenario. Data dapat direkam minimal tiga kali per kondisi setelah aliran stabil. Koefisien debit eksperimen dapat dihitung sebagai
+\begin{equation}C_{d,\rm exp}=\frac{Q_{\rm exp}}{A_t\sqrt{2\Delta P/\rho}}.\label{eq:cdexp}\end{equation}
+Data kalibrasi untuk menentukan $C_d$ sebaiknya dipisah dari data uji untuk memvalidasi model. Dengan cara ini, hasil eksperimen tidak hanya mengulang data yang digunakan untuk menyesuaikan model.
+
+\subsection{Estimasi ketidakpastian}
+Berdasarkan (\ref{eq:sens}), dengan asumsi masukan saling bebas dan jumlah lubang diketahui tepat, ketidakpastian baku relatif debit model adalah
+\begin{equation}
+\begin{aligned}
+\left(\frac{u(Q)}{Q}\right)^2={}&\left(\frac{u(C_d)}{C_d}\right)^2+\left(\frac{2u(d)}{d}\right)^2\\
+&+\left(\frac{u(\Delta P)}{2\Delta P}\right)^2+\left(\frac{u(\rho)}{2\rho}\right)^2.
+\end{aligned}
+\label{eq:unc}
+\end{equation}
+Sebagai contoh ilustratif, jika $u(d)=0,01$ mm, $u(\Delta P)=1$ kPa, $u(C_d)=0,03$, dan $u(\rho)=1$ kg/m$^3$, maka pada kondisi dasar diperoleh $u(Q)/Q\approx5,52\%$ atau $u(Q_L)\approx0,332$ L/menit. Dengan faktor cakupan ilustratif $k=2$, ketidakpastian diperluas sekitar 0,664 L/menit. Nilai masukan tersebut bukan spesifikasi sensor atau data eksperimen, melainkan contoh penerapan propagasi ketidakpastian.
+
+Jika data pengukuran telah tersedia, ketidakpastian tipe A dihitung dari pengulangan dengan $u_A=s/\sqrt{r}$, dengan $s$ simpangan baku dan $r$ jumlah pengulangan. Ketidakpastian tipe B diperoleh dari resolusi dan informasi kalibrasi alat. Keduanya dapat digabungkan jika independen. Untuk validasi fisik, RMSE antara debit hasil model dan hasil eksperimen dihitung pada kondisi yang sama. Penelitian saat ini belum memiliki data tersebut sehingga ketidakpastian eksperimen dan galat validasi fisik belum dapat dilaporkan.
+
+\section{Kesimpulan}
+Berdasarkan simulasi dan verifikasi numerik, diameter lubang, jumlah lubang, dan beda tekanan memengaruhi debit melalui hubungan $Q\propto Nd^2\sqrt{\Delta P}$ ketika $C_d$ dan massa jenis tetap. Pada kondisi awal didapatkan debit 6,009596 L/menit dan konsumsi 30,047981 L selama lima menit. Pengurangan diameter dari 1,0 menjadi 0,7 mm berpotensi menghemat 51\% air dalam kondisi model yang sama. Tiga desain dengan luas total bukaan sama memberikan debit sekitar 6,132241 L/menit; namun kesamaan debit belum menunjukkan kesamaan kualitas pancaran.
+
+Verifikasi terhadap 60 titik simulasi menghasilkan RMSE debit dan galat maksimum yang dilaporkan sebesar nol. Python, MATLAB, dan Gnuplot berhasil digunakan untuk perhitungan, pemeriksaan ulang, dan visualisasi data. Penelitian ini memberikan model awal untuk memahami hubungan geometri shower dan konsumsi air. Pengembangan berikutnya memerlukan kalibrasi koefisien debit, pengukuran berbasis Arduino, analisis ketidakpastian aktual, serta pengujian karakteristik pancaran sebelum menentukan desain yang paling efisien secara nyata.
+
+\section*{Ketersediaan Data}
+Data simulasi CSV, kode Python, kode verifikasi MATLAB, skrip Gnuplot, dan ringkasan verifikasi disiapkan sebagai berkas pendukung agar hasil dapat diperiksa ulang. Grafik pada paper berasal dari hasil eksekusi perangkat lunak yang disertakan oleh penulis. Tidak terdapat data pengukuran sensor dalam penelitian ini.
+\IEEEtriggeratref{7}
+\begin{thebibliography}{15}
+\bibitem{zhang2021} J. Zhang, Y. Cui, H. Lu, and Z. Lin, ``Prediction of outflow parameters for a shower head,'' \emph{Water Research}, vol. 202, Art. no. 117436, 2021. \href{https://doi.org/10.1016/j.watres.2021.117436}{doi: \nolinkurl{10.1016/j.watres.2021.117436}}.
+\bibitem{binks2017} A. N. Binks, S. J. Kenway, and P. A. Lant, ``The effect of water demand management in showers on household energy use,'' \emph{Journal of Cleaner Production}, vol. 157, pp. 177--189, 2017. \href{https://doi.org/10.1016/j.jclepro.2017.04.128}{doi: \nolinkurl{10.1016/j.jclepro.2017.04.128}}.
+\bibitem{kenway2019} S. J. Kenway, R. Scheidegger, and H. Bader, ``Dynamic simulation of showers to understand water-related energy in households,'' \emph{Energy and Buildings}, vol. 192, pp. 45--62, 2019. \href{https://doi.org/10.1016/j.enbuild.2019.03.008}{doi: \nolinkurl{10.1016/j.enbuild.2019.03.008}}.
+\bibitem{liang2025} X. Liang and S. Kenway, ``Shower energy and greenhouse gas efficiency, significance, and reduction opportunities,'' \emph{Resources, Conservation and Recycling}, vol. 215, Art. no. 108084, 2025. \href{https://doi.org/10.1016/j.resconrec.2024.108084}{doi: \nolinkurl{10.1016/j.resconrec.2024.108084}}.
+\bibitem{niculita2023} H. Niculita-Hirzel, M. Morales, and P. Parmar, ``Assessing the health risks associated with the usage of water-atomization shower systems in buildings,'' \emph{Water Research}, vol. 243, Art. no. 120413, 2023. \href{https://doi.org/10.1016/j.watres.2023.120413}{doi: \nolinkurl{10.1016/j.watres.2023.120413}}.
+\bibitem{abd2019} H. M. Abd, O. R. Alomar, and I. A. Mohamed, ``Effects of varying orifice diameter and {Reynolds} number on discharge coefficient and wall pressure,'' \emph{Flow Measurement and Instrumentation}, vol. 65, pp. 219--226, 2019. \href{https://doi.org/10.1016/j.flowmeasinst.2019.01.004}{doi: \nolinkurl{10.1016/j.flowmeasinst.2019.01.004}}.
+\bibitem{ahmed2020} E. N. Ahmed and A. A. Ghanem, ``A novel comprehensive correlation for discharge coefficient of square-edged concentric orifice plate at low {Reynolds} numbers,'' \emph{Flow Measurement and Instrumentation}, vol. 73, Art. no. 101751, 2020. \href{https://doi.org/10.1016/j.flowmeasinst.2020.101751}{doi: \nolinkurl{10.1016/j.flowmeasinst.2020.101751}}.
+\bibitem{gulsacan2024} B. Gulsacan, N. Tokgoz, E. S. Karakas, M. Aureli, and C. A. Evrensel, ``Effect of orifice thickness-to-diameter ratio on turbulent orifice flow: An experimental and numerical investigation,'' \emph{International Communications in Heat and Mass Transfer}, vol. 151, Art. no. 107213, 2024. \href{https://doi.org/10.1016/j.icheatmasstransfer.2023.107213}{doi: \nolinkurl{10.1016/j.icheatmasstransfer.2023.107213}}.
+\bibitem{mehmood2019} M. A. Mehmood, M. A. Ibrahim, A. Ullah, and M. H. Inayat, ``{CFD} study of pressure loss characteristics of multi-holed orifice plates using central composite design,'' \emph{Flow Measurement and Instrumentation}, vol. 70, Art. no. 101654, 2019. \href{https://doi.org/10.1016/j.flowmeasinst.2019.101654}{doi: \nolinkurl{10.1016/j.flowmeasinst.2019.101654}}.
+\bibitem{raheem2021} A. Raheem, A. S. B. Siddiqi, A. Ibrahim, A. Ullah, and M. H. Inayat, ``Evaluation of multi-holed orifice flowmeters under developing flow conditions -- An experimental study,'' \emph{Flow Measurement and Instrumentation}, vol. 79, Art. no. 101894, 2021. \href{https://doi.org/10.1016/j.flowmeasinst.2021.101894}{doi: \nolinkurl{10.1016/j.flowmeasinst.2021.101894}}.
+\bibitem{moosa2019} M. Moosa and M. H. Hekmat, ``Numerical investigation of turbulence characteristics and upstream disturbance of flow through standard and multi-hole orifice flowmeters,'' \emph{Flow Measurement and Instrumentation}, vol. 65, pp. 203--218, 2019. \href{https://doi.org/10.1016/j.flowmeasinst.2019.01.002}{doi: \nolinkurl{10.1016/j.flowmeasinst.2019.01.002}}.
+\bibitem{golijanek2022} A. Golijanek-Jędrzejczyk, A. Mrowiec, S. Kleszcz, R. Hanus, M. Zych, and M. Jaszczur, ``A numerical and experimental analysis of multi-hole orifice in turbulent flow,'' \emph{Measurement}, vol. 193, Art. no. 110910, 2022. \href{https://doi.org/10.1016/j.measurement.2022.110910}{doi: \nolinkurl{10.1016/j.measurement.2022.110910}}.
+\bibitem{wu2023} Y. Wu, Y. Ma, J. Lyu, F. Niu, and Q. Jiao, ``Experimental study on effect of structural parameters on pressure drop characteristics of multi-orifice plates,'' \emph{Flow Measurement and Instrumentation}, vol. 91, Art. no. 102346, 2023. \href{https://doi.org/10.1016/j.flowmeasinst.2023.102346}{doi: \nolinkurl{10.1016/j.flowmeasinst.2023.102346}}.
+\bibitem{almutairi2023} J. H. Almutairi, A. Hasečić, S. Bikić, and E. Džaferović, ``Analysis of shift in discharge coefficient for contaminated multihole orifice flow meter,'' \emph{Flow Measurement and Instrumentation}, vol. 94, Art. no. 102443, 2023. \href{https://doi.org/10.1016/j.flowmeasinst.2023.102443}{doi: \nolinkurl{10.1016/j.flowmeasinst.2023.102443}}.
+\bibitem{shrigondekar2020} H. Shrigondekar, A. Chowdhury, and S. V. Prabhu, ``Characterization of solid-cone simplex mist nozzles,'' \emph{Fire Safety Journal}, vol. 111, Art. no. 102936, 2020. \href{https://doi.org/10.1016/j.firesaf.2019.102936}{doi: \nolinkurl{10.1016/j.firesaf.2019.102936}}.
+\end{thebibliography}
+\end{document}
